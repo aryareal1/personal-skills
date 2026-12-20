@@ -68,6 +68,7 @@ const app = new Elysia()
 - Export exactly **one** Elysia instance directly: `export const <feature> = new Elysia({ prefix: '/<feature>' })`, chaining routes (`.get()`, `.post()`, etc.).
 - **No functions or wrappers**: Do not declare `function`, arrow functions, or wrappers around `new Elysia()` (see universal `create*()` ban above).
 - **No extra declarations**: Do not declare any other `const`, `type`, or `interface` in controller `index.ts`. Delegate logic to `service.ts` and schemas to `model.ts`.
+- **Route comments**: Place a single-line comment above each route in the format `// <METHOD> <full-path> - <Short description>`, separated by a blank line between routes.
 
 ```ts
 // Good: src/routes/posts/index.ts
@@ -76,7 +77,10 @@ import { PostsModel } from './model';
 import { Posts } from './service';
 
 export const posts = new Elysia({ prefix: '/posts' })
+  // GET /posts - List recent posts
   .get('/', () => Posts.list())
+
+  // POST /posts - Create a new post
   .post('/', { body: PostsModel.createBody }, (context) => Posts.create(context.body));
 
 // Bad: factory/builder wrapper around Elysia instance
@@ -129,6 +133,7 @@ export function buildPostSchema() {
 - Encapsulate all business logic as method shorthand inside a single exported object: `export const <Feature> = { ... }`.
 - Only **dynamic** (`camelCase`) constants may live at the top of `service.ts`. Put static `SCREAMING_SNAKE_CASE` constants in `src/lib/constants.ts` or `src/lib/utils`.
 - **No top-level functions or factory wrappers**: Do not declare `create*()`/`setup*()` factories or top-level helper functions. Move shared helpers to `src/lib/utils` and complex queries to `repository.ts`.
+- **JSDoc on every method**: Document every method in `service.ts` with a JSDoc block (`/** ... */`) following `ts-style` (short description, `@param` for each parameter, optional `@returns`, no TypeScript types in tags).
 - Follow `ts-style`: omit redundant service interfaces (e.g., `interface PostsService`), and use positional parameters or one named non-destructured object parameter.
 
 ```ts
@@ -140,9 +145,17 @@ import { PostsRepo } from './repository';
 const defaultFeedWindow = Number(process.env.FEED_WINDOW_DAYS ?? 30);
 
 export const Posts = {
+  /**
+   * Lists recent posts within the configured feed window.
+   * @param limit Maximum number of posts to return.
+   */
   list(limit?: number) {
     return PostsRepo.findRecent({ limit: limit ?? 20, windowDays: defaultFeedWindow });
   },
+  /**
+   * Inserts a new post record.
+   * @param input Validated post payload.
+   */
   create(input: CreatePostInput) {
     return db.posts.insert(input);
   },
@@ -169,13 +182,17 @@ export const PostsBad: PostsService = {
 ### Repository (`routes/<feature>/repository.ts`, optional)
 
 - Add only for complex database queries beyond basic CRUD handled in `service.ts`.
-- Match `service.ts` rules exactly: single `export const <Feature>Repo = { ... }` with method shorthand, no `create*()`/`setup*()` factories, no top-level `function`, no redundant interface, positional or non-destructured object parameters.
+- Match `service.ts` rules exactly: single `export const <Feature>Repo = { ... }` with method shorthand, JSDoc on every method (same `ts-style` format, no TypeScript types in tags), no `create*()`/`setup*()` factories, no top-level `function`, no redundant interface, positional or non-destructured object parameters.
 
 ```ts
 // Good: src/routes/posts/repository.ts
 import { db } from '../../lib/db';
 
 export const PostsRepo = {
+  /**
+   * Queries recent posts within the given day window.
+   * @param options Query limit and time window.
+   */
   findRecent(options: FindRecentPostsOptions) {
     return db.posts.queryRecent(options.limit, options.windowDays);
   },
@@ -254,6 +271,8 @@ Avoid deprecated Elysia v1 APIs:
 export const posts = new Elysia({ prefix: '/posts' })
   .derive('plugin', () => ({ requestedAt: Date.now() }))
   .guard({ schema: 'standalone', query: PostsModel.listQuery })
+
+  // POST /posts - Create a new post
   .post('/', { body: PostsModel.createBody }, (context) => Posts.create(context.body));
 
 // Bad: deprecated Elysia v1 APIs
