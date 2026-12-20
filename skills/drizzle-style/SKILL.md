@@ -150,7 +150,27 @@ export const userProfilesBad = pg.table(
 );
 ```
 
-## 4. Validation Reuse (`drizzle-orm/typebox`)
+## 4. Querying Relations
+
+- **Prefer `.query` over `.select` for relations**: When fetching data across related tables, use the Relational Query API (`db.query.<tableName>.findMany({ with: ... })` or `findFirst`) instead of manual `.select().leftJoin()` / `.innerJoin()` or multiple separate queries per table.
+- Reserve `.select()` for simple single-table queries, aggregations (`count`, `sum`, etc.), or cases where relational queries do not fit.
+
+```ts
+// Good: relational query API
+const rows = await db.query.posts.findMany({
+  with: {
+    author: true,
+  },
+});
+
+// Bad: manual join or multiple queries
+const rowsBad = await db
+  .select()
+  .from(posts)
+  .leftJoin(users, eq(posts.authorId, users.id));
+```
+
+## 5. Validation Reuse (`drizzle-orm/typebox`)
 
 - Export TypeBox schemas from `types.ts` via `drizzle-orm/typebox` (`createInsertSchema`, `createSelectSchema`, `createUpdateSchema`) so Elysia `model.ts` files reuse database schemas directly instead of redefining them manually.
 - Export inferred TypeScript types using `$inferSelect` and `$inferInsert` only when needed.
