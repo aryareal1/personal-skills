@@ -95,7 +95,7 @@ export function createPostsRoute(deps: { service: typeof Posts }) {
 ### Model (`routes/<feature>/model.ts`)
 
 - Place all TypeBox schemas as properties on a single exported object: `export const <Feature>Model = { ... }`.
-- When enums exist, declare one `const enums = { ... }` above and include it inside `<Feature>Model`.
+- When enums exist, declare one `const enums = { ... }` above using `t.Enum(...)` (not `t.Union` of literals) and include it inside `<Feature>Model`.
 - **No functions or extra constants**: Do not declare any `function`, and do not declare any `const` other than `enums` and `<Feature>Model`.
 - **Minimize `type` exports**: Declare `type` only when genuinely needed (e.g., `export type CreatePostInput = typeof PostsModel.createBody.static`).
 
@@ -104,7 +104,7 @@ export function createPostsRoute(deps: { service: typeof Posts }) {
 import { t } from 'elysia';
 
 const enums = {
-  status: t.Union([t.Literal('draft'), t.Literal('published')]),
+  status: t.Enum(['draft', 'published']),
 };
 
 export const PostsModel = {
