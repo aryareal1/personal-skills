@@ -13,7 +13,7 @@ Organize everything under `src/`:
 
 ```text
 src/
-  index.ts                # Server entrypoint only: import app and call app.listen(...)
+  index.ts                # Server entrypoint: startup tasks (optional) and app.listen(...)
   app.ts                  # Main Elysia instance chaining plugins and routes via .use(...)
   lib/
     constants.ts          # Static SCREAMING_SNAKE_CASE constants
@@ -32,7 +32,7 @@ src/
 ## 2. Entrypoint & App Setup
 
 - **`src/app.ts`**: Export `export const app = new Elysia()` and chain all plugins and feature routes via `.use(...)`.
-- **`src/index.ts`**: Keep minimal. Only import `app` from `./app` and call `app.listen(...)`. Zero routes or business logic.
+- **`src/index.ts`**: Keep focused on bootstrap. Import `app` from `./app`, call `app.listen(...)`, and run startup tasks as needed (e.g., starting cron jobs, cleaning cache, or running DB migrations in production). Zero routes or feature business logic.
 
 ```ts
 // Good: src/app.ts
@@ -44,12 +44,17 @@ export const app = new Elysia()
   .use(logger({ level: 'info' }))
   .use(posts);
 
-// Good: src/index.ts
+// Good: src/index.ts (minimal, or with startup tasks as needed)
 import { app } from './app';
+import { runMigrations } from './lib/db/migrate';
+import { startCronJobs } from './lib/utils/cron';
 
-const port = Number(process.env.PORT ?? 3000);
+if (process.env.NODE_ENV === 'production') {
+  await runMigrations();
+}
 
-app.listen(port);
+startCronJobs();
+app.listen(Number(process.env.PORT ?? 3000));
 
 // Bad: mixing routes, logic, and listener in src/index.ts
 import { Elysia } from 'elysia';
