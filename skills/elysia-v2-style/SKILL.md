@@ -261,7 +261,53 @@ export const loggerBad = new Elysia({ name: 'logger' })
   });
 ```
 
-## 5. Elysia v2 Breaking Changes
+## 5. Path Aliases
+
+- **Standalone repo**: Define aliases in `tsconfig.json` under `compilerOptions.paths` using the `@` prefix.
+- **Monorepo**: Define aliases in `package.json` under `imports` using the `#` prefix.
+- Use these exact mappings:
+  - `@` maps to `./src` (or `./src/index.ts`) in `tsconfig.json` only (omit bare `#` in `package.json` `imports`)
+  - `@/*` / `#/*` maps to `./src/*`
+  - `@lib` / `#lib` maps to `./src/lib` (or `./src/lib/index.ts`)
+  - `@lib/*` / `#lib/*` maps to `./src/lib/*`
+- Note: `#/*` subpath imports require Node v24.14+/v25.4+ (supported in current Bun).
+
+```json
+// Good: standalone repo (tsconfig.json)
+{
+  "compilerOptions": {
+    "paths": {
+      "@": ["./src/index.ts"],
+      "@/*": ["./src/*"],
+      "@lib": ["./src/lib/index.ts"],
+      "@lib/*": ["./src/lib/*"]
+    }
+  }
+}
+```
+
+```json
+// Good: monorepo package (package.json)
+{
+  "imports": {
+    "#/*": "./src/*",
+    "#lib": "./src/lib/index.ts",
+    "#lib/*": "./src/lib/*"
+  }
+}
+```
+
+```ts
+// Good: using configured aliases
+import { db } from '#lib/db';
+import { posts } from '#/routes/posts';
+
+// Bad: mixing @ paths inside a monorepo package.json imports setup,
+// or using long relative paths across modules
+import { db } from '../../../lib/db';
+```
+
+## 6. Elysia v2 Breaking Changes
 
 Avoid deprecated Elysia v1 APIs:
 
