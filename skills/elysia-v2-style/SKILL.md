@@ -307,6 +307,35 @@ import { posts } from '#/routes/posts';
 import { db } from '../../../lib/db';
 ```
 
+### Recommended `tsconfig.json`
+
+Use this base config for Bun + Elysia projects supporting `package.json` `imports` (in standalone repos, add `compilerOptions.paths` shown above).
+
+```json
+{
+  "compilerOptions": {
+    "target": "ESNext",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "lib": ["ESNext"],
+    "types": ["bun"],
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noFallthroughCasesInSwitch": true,
+    "verbatimModuleSyntax": true,
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
+    "skipLibCheck": true
+  },
+  "include": ["src/**/*.ts", "tests/**/*.ts"]
+}
+```
+
+- Keep `tsconfig.json` alongside (or below) the `package.json` defining `imports`.
+- `verbatimModuleSyntax: true` enforces explicit `import type` (aligned with `ts-style`).
+- Include `tests/**/*.ts` so `tsc --noEmit` typechecks root tests (aligned with `testing-style`).
+- If an older TypeScript version rejects `#/*`, upgrade TypeScript (see `microsoft/TypeScript#62841`) or rename the subpath prefix (e.g., `#app/*`).
+
 ## 6. Elysia v2 Breaking Changes
 
 Avoid deprecated Elysia v1 APIs:
