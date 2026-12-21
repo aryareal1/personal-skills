@@ -3,7 +3,7 @@ name: elysia-v2-style
 description: ElysiaJS v2 feature-based architecture, route/model/service/repository/plugin conventions, and v2 API rules. Use when writing, editing, refactoring, or reviewing ElysiaJS v2 projects.
 ---
 
-Target **Elysia v2** exclusively (not deprecated Elysia v1 APIs). Pair with `ts-style` for general TypeScript conventions.
+Target **Elysia v2** exclusively (not deprecated Elysia v1 APIs). Pair with `ts-style` for general TypeScript conventions and `testing-style` for test directory layout.
 
 **Universal ban on `create*()` wrappers**: Never wrap routes, services, repositories, or plugins in factory/builder/setup functions such as `createPostsRoute(deps)`, `createPostsService(deps)`, `createPostsRepo(deps)`, `createLogger()`, or `setup*()`. Export modules directly using the patterns below (for plugins, export the named plugin function itself, e.g., `export function logger(...)`, never `createLogger(...)`).
 
@@ -27,6 +27,7 @@ src/
       model.ts            # TypeBox schemas
       service.ts          # Business logic
       repository.ts       # Optional: complex DB queries only
+tests/                    # App-root tests (follow testing-style)
 ```
 
 ## 2. Entrypoint & App Setup
