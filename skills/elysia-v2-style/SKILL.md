@@ -3,7 +3,7 @@ name: elysia-v2-style
 description: ElysiaJS v2 feature-based architecture, route/model/service/repository/plugin conventions, and v2 API rules. Use when writing, editing, refactoring, or reviewing ElysiaJS v2 projects.
 ---
 
-Target **Elysia v2** exclusively (not deprecated Elysia v1 APIs). Pair with `ts-style` for general TypeScript conventions and `testing-style` for test directory layout.
+Target **Elysia 2.0 RC** (`2.0.0-rc.0+`) exclusively (not deprecated Elysia v1 or 2.0 beta APIs). Pair with `ts-style` for general TypeScript conventions and `testing-style` for test directory layout.
 
 **Universal ban on `create*()` wrappers**: Never wrap routes, services, repositories, or plugins in factory/builder/setup functions such as `createPostsRoute(deps)`, `createPostsService(deps)`, `createPostsRepo(deps)`, `createLogger()`, or `setup*()`. Export modules directly using the patterns below (for plugins, export the named plugin function itself, e.g., `export function logger(...)`, never `createLogger(...)`).
 
@@ -101,16 +101,16 @@ export function createPostsRoute(deps: { service: typeof Posts }) {
 ### Model (`routes/<feature>/model.ts`)
 
 - Place all TypeBox schemas as properties on a single exported object: `export const <Feature>Model = { ... }`.
-- When enums exist, declare one `const enums = { ... }` above using `t.Enum(...)` (not `t.Union` of literals) and include it inside `<Feature>Model`.
+- When enums exist, declare one `const enums = { ... }` above using `t.UnionEnum(...)` (not `t.Enum` or `t.Union` of literals) and include it inside `<Feature>Model`. In `elysia@2.0.0-rc.10`, `t.Enum([...])` omits `"type": "string"` and Elysia's `~elyTyp: 9` fast path, whereas `t.UnionEnum([...])` emits both.
 - **No functions or extra constants**: Do not declare any `function`, and do not declare any `const` other than `enums` and `<Feature>Model`.
-- **Minimize `type` exports**: Declare `type` only when genuinely needed (e.g., `export type CreatePostInput = typeof PostsModel.createBody.static`).
+- **Minimize `type` exports**: TypeBox 1.x removed schema `.static`. Declare `type` only when genuinely needed using `UnwrapSchema<typeof PostsModel.createBody>` (imported as `type UnwrapSchema` from `'elysia'`; use `UnwrapModels` when unwrapping a model map).
 
 ```ts
 // Good: src/routes/posts/model.ts
-import { t } from 'elysia';
+import { t, type UnwrapSchema } from 'elysia';
 
 const enums = {
-  status: t.Enum(['draft', 'published']),
+  status: t.UnionEnum(['draft', 'published']),
 };
 
 export const PostsModel = {
@@ -124,7 +124,7 @@ export const PostsModel = {
   }),
 };
 
-export type CreatePostInput = typeof PostsModel.createBody.static;
+export type CreatePostInput = UnwrapSchema<typeof PostsModel.createBody>;
 
 // Bad: loose schema constants, helper function, and redundant type aliases
 export const createPostBody = t.Object({ title: t.String() });
@@ -140,6 +140,7 @@ export function buildPostSchema() {
 - Only **dynamic** (`camelCase`) constants may live at the top of `service.ts`. Put static `SCREAMING_SNAKE_CASE` constants in `src/lib/constants.ts` or `src/lib/utils`.
 - **No top-level functions or factory wrappers**: Do not declare `create*()`/`setup*()` factories or top-level helper functions. Move shared helpers to `src/lib/utils` and complex queries to `repository.ts`.
 - **JSDoc on every method**: Document every method in `service.ts` with a JSDoc block (`/** ... */`) following `ts-style` (short description, `@param` for each parameter, optional `@returns`, no TypeScript types in tags).
+- **Return errors instead of throwing**: Returning an `Error` / `HTTPError.id(...)` (rather than throwing) lets TypeScript, Eden Treaty, and OpenAPI statically infer error responses while still passing through error hooks. Returning `status()` / `problem()` sends an ordinary response and skips error hooks.
 - Follow `ts-style`: omit redundant service interfaces (e.g., `interface PostsService`), and use positional parameters or one named non-destructured object parameter.
 
 ```ts
@@ -238,7 +239,7 @@ import { Elysia } from 'elysia';
 
 export function logger(config: LoggerPluginConfig) {
   return new Elysia({ name: 'logger' })
-    .beforeHandle('plugin', (context) => {
+    .onBeforeHandle('plugin', (context) => {
       if (config.level === 'info') {
         console.log(context.request.method, context.path);
       }
@@ -250,7 +251,7 @@ interface LoggerPluginConfig {
   level: 'info' | 'silent';
 }
 
-// Bad: create* wrapper name, unconfigured global instance, or v1 scoped/on-prefixed hook
+// Bad: create* wrapper name, unconfigured global instance, or v1 { as: 'scoped' } hook
 export function createLogger() {
   return new Elysia({ name: 'logger' });
 }
@@ -342,16 +343,16 @@ Avoid deprecated Elysia v1 APIs:
 
 - **Route parameter order**: Pass the hook/schema object **before** the handler (`.post('/', { body }, (context) => ...)`), never after.
 - **`derive` instead of `resolve`**: `resolve` is removed; `derive` runs at `beforeHandle`.
-- **`'plugin'` scope instead of `'scoped'`**: Pass `'plugin'` as the scope string (e.g., `.beforeHandle('plugin', fn)` or `.as('plugin')`); `{ as: 'scoped' }` is removed.
-- **`guard` / `group` default to `'override'`**: Closer schemas replace inherited ones. Specify `schema: 'standalone'` when additive validation is required.
-- **No `on` prefix on lifecycle hooks**: Use `request`, `parse`, `transform`, `beforeHandle`, `afterHandle`, `afterResponse`, `error`, `setup`, and `cleanup`.
+- **`'plugin'` scope instead of `'scoped'`**: Pass `'plugin'` as the scope string (e.g., `.onBeforeHandle('plugin', fn)` or `.as('plugin')`); `{ as: 'scoped' }` is removed.
+- **Lifecycle hook names (`on` prefix kept)**: Elysia 2.0 RC reverted removing the `on` prefix. Instance methods use `onRequest`, `onParse`, `onTransform`, `onBeforeHandle`, `onAfterHandle`, `onAfterResponse`, `onError`, `onStart`, and `onStop`. Only `derive`, `mapResponse`, and `trace` keep bare names. Route-level option keys stay bare (`beforeHandle`, `error`, etc.).
+- **`guard` / `group` override by default**: Guards override matching route schema slots by default in Elysia 2.0 RC. Specify `schema: 'merge'` when both schemas must be satisfied.
 - **No `aot: false`**: Removed in Elysia v2; AOT mode is always active.
 
 ```ts
-// Good: Elysia v2
+// Good: Elysia 2.0 RC
 export const posts = new Elysia({ prefix: '/posts' })
   .derive('plugin', () => ({ requestedAt: Date.now() }))
-  .guard({ schema: 'standalone', query: PostsModel.listQuery })
+  .guard({ schema: 'merge', query: PostsModel.listQuery })
 
   // POST /posts - Create a new post
   .post('/', { body: PostsModel.createBody }, (context) => Posts.create(context.body));
